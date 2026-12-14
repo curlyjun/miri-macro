@@ -4,6 +4,7 @@ const path = require("path");
 const {
   loadConfig,
   normalizeConfig,
+  prunePastMonitorDates,
   validateTarget,
 } = require("./lib/config");
 const { attemptBooking } = require("./lib/booking");
@@ -231,7 +232,18 @@ async function runMonitor({
 async function main({ dryRun = false } = {}) {
   await initCommon();
   const lockName = dryRun ? "observe" : "monitor";
-  const result = await withProcessLock(lockName, () => runMonitor({ dryRun }));
+  const result = await withProcessLock(lockName, () => {
+    if (!dryRun) {
+      const pruned = prunePastMonitorDates({ today: kstParts().date });
+      if (pruned.changed) {
+        console.log(
+          `[모니터] 지난 빈자리 감지 날짜 ${pruned.removed}개를 정리했습니다.` +
+            (pruned.disabled.length ? ` 남은 날짜가 없어 빈자리 감지를 껐습니다: ${pruned.disabled.join(", ")}` : ""),
+        );
+      }
+    }
+    return runMonitor({ dryRun });
+  });
   if (result.skipped) console.log(`[${lockName}] 이전 실행이 진행 중이라 건너뜁니다.`);
   return result;
 }

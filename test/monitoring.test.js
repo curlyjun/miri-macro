@@ -80,3 +80,23 @@ test("대상 오류를 모아 다음 대상을 계속 처리한다", async () =>
   assert.equal(summary.errors.length, 1);
   assert.equal(summary.targetsChecked, 2);
 });
+
+test("빈자리 감지 날짜가 모두 지났으면 MiRi를 조회하지 않는다", async () => {
+  let calls = 0;
+  const summary = await runMonitorTargets({
+    targets: [
+      { name: "지난 날짜", monitorEnabled: true, monitorDates: ["2026-10-06", "2026-10-07"] },
+      { name: "오늘 포함", monitorEnabled: true, monitorDates: ["2026-10-06", "2026-12-14"] },
+    ],
+    today: "2026-12-14",
+    deps: {
+      getBookableDates: async () => {
+        calls += 1;
+        return { resultCode: 0, data: [] };
+      },
+    },
+  });
+
+  assert.equal(calls, 1);
+  assert.equal(summary.targetsChecked, 1);
+});
